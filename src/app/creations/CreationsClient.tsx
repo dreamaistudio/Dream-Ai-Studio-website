@@ -64,47 +64,69 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filtered.map((item) => (
-            <div
-              key={item.id}
-              className="bg-white/[0.035] border border-white/[0.08] rounded-[6px] overflow-hidden hover:border-white/[0.15] transition-all duration-300 group flex flex-col justify-between"
-            >
-              <div>
-                <div className="relative aspect-video bg-black/40 border-b border-white/[0.05] overflow-hidden">
-                  <img
-                    src={item.thumbnail_url || item.media_url || '/placeholder.png'}
-                    alt={item.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <span className="absolute top-2 left-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded-[4px] bg-[#141311]/80 backdrop-blur-sm text-[#FAA405] border border-white/[0.1] flex items-center gap-1">
-                    {getCategoryIcon(item.category)}
-                    {item.category}
-                  </span>
+          {filtered.map((item) => {
+            const isGithubApp = item.media_url?.startsWith('github:')
+            const displayImage = item.thumbnail_url || (!isGithubApp ? item.media_url : null) || '/placeholder.png'
+
+            return (
+              <div
+                key={item.id}
+                className="bg-white/[0.035] border border-white/[0.08] rounded-[6px] overflow-hidden hover:border-white/[0.15] transition-all duration-300 group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="relative aspect-video bg-black/40 border-b border-white/[0.05] overflow-hidden">
+                    <img
+                      src={displayImage}
+                      alt={item.title}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <span className="absolute top-2 left-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded-[4px] bg-[#141311]/80 backdrop-blur-sm text-[#FAA405] border border-white/[0.1] flex items-center gap-1">
+                      {getCategoryIcon(item.category)}
+                      {item.category}
+                    </span>
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-heading text-lg font-bold text-[#F1ECE4] mb-1 line-clamp-1">
+                      {item.title}
+                    </h3>
+                    {item.description && (
+                      <p className="text-xs text-[#9C958C] line-clamp-3 leading-relaxed mb-3">
+                        {item.description}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="p-4">
-                  <h3 className="font-heading text-lg font-bold text-[#F1ECE4] mb-1 line-clamp-1">
-                    {item.title}
-                  </h3>
-                  {item.description && (
-                    <p className="text-xs text-[#9C958C] line-clamp-3 leading-relaxed mb-3">
-                      {item.description}
-                    </p>
+
+                <div className="p-4 pt-0">
+                  {isGithubApp ? (
+                    <div className="flex flex-col gap-2">
+                      <a
+                        href="/api/latest-release/windows"
+                        className="inline-flex items-center justify-center w-full text-center px-3 py-2 bg-[#FAA405] text-[#2A1B0C] hover:bg-[#FAA405]/90 text-xs font-semibold rounded-[4px] transition-colors"
+                      >
+                        Download for Windows
+                      </a>
+                      <a
+                        href="/api/latest-release/android"
+                        className="inline-flex items-center justify-center w-full text-center px-3 py-2 bg-[#FAA405] text-[#2A1B0C] hover:bg-[#FAA405]/90 text-xs font-semibold rounded-[4px] transition-colors"
+                      >
+                        Download for Android
+                      </a>
+                    </div>
+                  ) : (
+                    <a
+                      href={item.media_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block w-full text-center px-3 py-1.5 bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-[#F1ECE4] rounded-[4px] transition-colors"
+                    >
+                      View Media
+                    </a>
                   )}
                 </div>
               </div>
-
-              <div className="p-4 pt-0">
-                <a
-                  href={item.media_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block w-full text-center px-3 py-1.5 bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-[#F1ECE4] rounded-[4px] transition-colors"
-                >
-                  View Media
-                </a>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
