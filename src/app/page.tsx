@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowRight, Sparkles, Music, Video, LayoutGrid } from 'lucide-react'
+import { ArrowRight, Sparkles, Music, Video, LayoutGrid, Globe } from 'lucide-react'
 import { createClient } from '@/utils/supabase/server'
 import PostCard from '@/components/PostCard'
 
@@ -196,8 +196,9 @@ export default async function HomePage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {creations.map((item) => {
+                const isWebsite = item.category === 'website'
                 const isGithubApp = item.media_url?.startsWith('github:')
-                const displayImage = item.thumbnail_url || (!isGithubApp ? item.media_url : null) || '/placeholder.png'
+                const displayImage = item.thumbnail_url || (!isGithubApp && !isWebsite ? item.media_url : null) || '/placeholder.png'
 
                 return (
                   <div
@@ -205,12 +206,18 @@ export default async function HomePage() {
                     className="bg-white/[0.035] border border-white/[0.08] rounded-[6px] overflow-hidden hover:border-white/[0.15] transition-all duration-300 group flex flex-col justify-between"
                   >
                     <div>
-                      <div className="relative aspect-video bg-black/40 border-b border-white/[0.05] overflow-hidden">
-                        <img
-                          src={displayImage}
-                          alt={item.title}
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
+                      <div className="relative aspect-video bg-black/40 border-b border-white/[0.05] overflow-hidden flex items-center justify-center">
+                        {isWebsite && !item.thumbnail_url ? (
+                          <div className="w-full h-full flex items-center justify-center bg-white/[0.02] text-[#FAA405]/70 group-hover:text-[#FAA405] transition-colors">
+                            <Globe className="w-12 h-12 stroke-[1.5] transition-transform duration-500 group-hover:scale-110" />
+                          </div>
+                        ) : (
+                          <img
+                            src={displayImage}
+                            alt={item.title}
+                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                        )}
                         <span className="absolute top-2 left-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded-[4px] bg-[#141311]/80 backdrop-blur-sm text-[#FAA405] border border-white/[0.1]">
                           {item.category}
                         </span>
@@ -227,7 +234,18 @@ export default async function HomePage() {
                       </div>
                     </div>
 
-                    {isGithubApp && (
+                    {isWebsite ? (
+                      <div className="p-4 pt-0">
+                        <a
+                          href={item.media_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center w-full text-center px-3 py-2 bg-[#FAA405] text-[#2A1B0C] hover:bg-[#FAA405]/90 text-xs font-semibold rounded-[4px] transition-colors"
+                        >
+                          Visit Website
+                        </a>
+                      </div>
+                    ) : isGithubApp ? (
                       <div className="p-4 pt-0 flex flex-col gap-2">
                         <a
                           href="/api/latest-release/windows"
@@ -242,7 +260,7 @@ export default async function HomePage() {
                           Download for Android
                         </a>
                       </div>
-                    )}
+                    ) : null}
                   </div>
                 )
               })}

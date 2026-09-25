@@ -1,49 +1,118 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { LogIn, AlertCircle } from 'lucide-react'
+import { LogIn, AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
 
-export default function LoginPage() {
+function LoginForm() {
+  const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [infoMsg, setInfoMsg] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const router = useRouter()
+  const [googleLoading, setGoogleLoading] = useState(false)
+
   const supabase = createClient()
+
+  // Extract destination redirect and potential query messages
+  const rawNext = searchParams.get('next') ?? '/'
+  const nextTarget = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/'
+
+  useEffect(() => {
+    const urlError = searchParams.get('error')
+    const urlMessage = searchParams.get('message')
+
+    if (urlError) {
+      if (urlError === 'auth-failed') {
+        setErrorMsg('Authentication failed or was cancelled. Please try again.')
+      } else {
+        try {
+          setErrorMsg(decodeURIComponent(urlError))
+        } catch {
+          setErrorMsg(urlError)
+        }
+      }
+    }
+
+    if (urlMessage) {
+      try {
+        setInfoMsg(decodeURIComponent(urlMessage))
+      } catch {
+        setInfoMsg(urlMessage)
+      }
+    }
+  }, [searchParams])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
+    setInfoMsg(null)
+
+    const trimmedEmail = email.trim()
+    if (!trimmedEmail || !password) {
+      setErrorMsg('Please enter both your email address and password.')
+      return
+    }
+
     setLoading(true)
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      })
 
-    setLoading(false)
+      if (error) {
+        setErrorMsg(error.message)
+        setLoading(false)
+        return
+      }
 
-    if (error) {
-      setErrorMsg(error.message)
-    } else {
-      router.push('/')
-      router.refresh()
+      if (data?.session) {
+        // Full navigation ensures server layout components (Navbar) receive refreshed auth cookies immediately
+        window.location.href = nextTarget
+      } else {
+        window.location.href = nextTarget
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'An unexpected error occurred during sign in.'
+      setErrorMsg(message)
+      setLoading(false)
     }
   }
 
   const handleGoogleLogin = async () => {
     setErrorMsg(null)
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    })
-    if (error) {
-      setErrorMsg(error.message)
+    setInfoMsg(null)
+    setGoogleLoading(true)
+
+    try {
+      const callbackUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextTarget)}`
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: callbackUrl,
+        },
+      })
+
+      if (error) {
+        setErrorMsg(error.message)
+        setGoogleLoading(false)
+        return
+      }
+
+      if (data?.url) {
+        window.location.assign(data.url)
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to connect with Google.'
+      setErrorMsg(message)
+      setGoogleLoading(false)
     }
   }
 
@@ -59,10 +128,17 @@ export default function LoginPage() {
           </p>
         </div>
 
+        {infoMsg && (
+          <div className="mb-6 p-3 rounded-[4px] bg-[#FAA405]/10 border border-[#FAA405]/20 text-[#FAA405] text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{infoMsg}</span>
+          </div>
+        )}
+
         {errorMsg && (
-          <div className="mb-6 p-3 rounded-[4px] bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorMsg}</span>
+          <div className="mb-6 p-3 rounded-[4px] bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="leading-relaxed">{errorMsg}</span>
           </div>
         )}
 
@@ -77,7 +153,8 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full bg-white/[0.03] border border-white/[0.08] rounded-[4px] px-3.5 py-2.5 text-sm text-[#F1ECE4] placeholder-[#726C64] focus:outline-none focus:border-[#FAA405]/60 transition-colors"
+              disabled={loading || googleLoading}
+              className="w-full bg-white/[0.03] border border-white/[0.08] rounded-[4px] px-3.5 py-2.5 text-sm text-[#F1ECE4] placeholder-[#726C64] focus:outline-none focus:border-[#FAA405]/60 transition-colors disabled:opacity-50"
             />
           </div>
 
@@ -85,23 +162,44 @@ export default function LoginPage() {
             <label className="block text-xs font-medium text-[#9C958C] mb-1.5">
               Password
             </label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full bg-white/[0.03] border border-white/[0.08] rounded-[4px] px-3.5 py-2.5 text-sm text-[#F1ECE4] placeholder-[#726C64] focus:outline-none focus:border-[#FAA405]/60 transition-colors"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                disabled={loading || googleLoading}
+                className="w-full bg-white/[0.03] border border-white/[0.08] rounded-[4px] pl-3.5 pr-10 py-2.5 text-sm text-[#F1ECE4] placeholder-[#726C64] focus:outline-none focus:border-[#FAA405]/60 transition-colors disabled:opacity-50"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                tabIndex={-1}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#726C64] hover:text-[#F1ECE4] transition-colors"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <button
             type="submit"
-            disabled={loading}
-            className="w-full mt-2 py-2.5 px-4 bg-[#FAA405] text-[#2A1B0C] font-semibold text-sm rounded-[4px] hover:bg-[#FAA405]/90 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+            disabled={loading || googleLoading}
+            className="w-full mt-2 py-2.5 px-4 bg-[#FAA405] text-[#2A1B0C] font-semibold text-sm rounded-[4px] hover:bg-[#FAA405]/90 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
           >
-            <LogIn className="w-4 h-4" />
-            <span>{loading ? 'Signing in...' : 'Sign In'}</span>
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Signing In...</span>
+              </>
+            ) : (
+              <>
+                <LogIn className="w-4 h-4" />
+                <span>Sign In</span>
+              </>
+            )}
           </button>
         </form>
 
@@ -115,37 +213,68 @@ export default function LoginPage() {
         </div>
 
         <button
+          type="button"
           onClick={handleGoogleLogin}
-          className="w-full py-2.5 px-4 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[#F1ECE4] text-xs font-semibold rounded-[4px] transition-all flex items-center justify-center gap-2"
+          disabled={loading || googleLoading}
+          className="w-full py-2.5 px-4 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[#F1ECE4] text-xs font-semibold rounded-[4px] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
         >
-          <svg className="w-4 h-4" viewBox="0 0 24 24">
-            <path
-              fill="currentColor"
-              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-            />
-            <path
-              fill="currentColor"
-              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-            />
-            <path
-              fill="currentColor"
-              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-            />
-            <path
-              fill="currentColor"
-              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-            />
-          </svg>
-          <span>Sign in with Google</span>
+          {googleLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Connecting to Google...</span>
+            </>
+          ) : (
+            <>
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                <path
+                  fill="#EA4335"
+                  d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.63 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                />
+              </svg>
+              <span>Sign in with Google</span>
+            </>
+          )}
         </button>
 
         <p className="mt-6 text-center text-xs text-[#9C958C]">
           Don't have an account?{' '}
-          <Link href="/register" className="text-[#FAA405] hover:underline font-medium">
+          <Link
+            href={`/register${nextTarget !== '/' ? `?next=${encodeURIComponent(nextTarget)}` : ''}`}
+            className="text-[#FAA405] hover:underline font-medium"
+          >
             Register here
           </Link>
         </p>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="max-w-7xl mx-auto px-6 min-h-[70vh] flex items-center justify-center py-12">
+          <div className="w-full max-w-md bg-white/[0.035] border border-white/[0.08] rounded-[6px] p-8 shadow-xl flex flex-col items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-[#FAA405] mb-2" />
+            <p className="text-xs text-[#9C958C]">Loading sign in form...</p>
+          </div>
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   )
 }
