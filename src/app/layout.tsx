@@ -22,6 +22,7 @@ export const metadata: Metadata = {
   description: 'AI-Powered Creative Studio — Songs, Videos, Apps & Media',
   icons: {
     icon: '/icon.png',
+    apple: '/icon.png',
   },
 }
 

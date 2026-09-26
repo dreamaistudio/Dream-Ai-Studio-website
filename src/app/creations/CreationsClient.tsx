@@ -590,13 +590,14 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
       {/* Full-Screen Popup Modal Audio Player */}
       {isModalOpen && currentSong && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-md"
           onClick={() => setIsModalOpen(false)}
         >
-          <div
-            className="bg-[#1a1814] border border-white/[0.08] rounded-[6px] max-w-[420px] w-full p-6 relative shadow-2xl flex flex-col items-center"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="min-h-full flex items-center justify-center p-4 pt-20 sm:pt-4">
+            <div
+              className="bg-[#1a1814] border border-white/[0.08] rounded-[6px] max-w-[420px] w-full p-6 relative shadow-2xl flex flex-col items-center"
+              onClick={(e) => e.stopPropagation()}
+            >
             {/* Close Button top-right */}
             <button
               type="button"
@@ -739,6 +740,7 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
             </div>
           </div>
         </div>
+      </div>
       )}
     </div>
   )
