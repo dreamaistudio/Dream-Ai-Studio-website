@@ -21,8 +21,8 @@ export const metadata: Metadata = {
   title: 'Dream AI Studio',
   description: 'AI-Powered Creative Studio — Songs, Videos, Apps & Media',
   icons: {
-    icon: '/icon.png',
-    apple: '/icon.png',
+    icon: [{ url: '/icon.png', sizes: '512x512', type: 'image/png' }],
+    apple: [{ url: '/icon.png', sizes: '512x512', type: 'image/png' }],
   },
 }
 
@@ -38,6 +38,9 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className={`${fraunces.variable} ${manrope.variable}`}>
+      <head>
+        <link rel="icon" href="/icon.png" type="image/png" />
+      </head>
       <body className="bg-[#141311] text-[#F1ECE4] font-body min-h-screen flex flex-col antialiased selection:bg-[#FAA405] selection:text-[#2A1B0C] relative">
         {/* Fixed Full-Viewport Background Glow Layer (z-0, anchored to screen, stays fixed on scroll) */}
         <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden flex items-center justify-center">
