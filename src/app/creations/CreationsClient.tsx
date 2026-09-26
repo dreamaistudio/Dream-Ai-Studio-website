@@ -14,8 +14,6 @@ import {
   SkipForward,
   Shuffle,
   Repeat1,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react'
 
@@ -53,7 +51,8 @@ function formatTime(seconds: number): string {
 export default function CreationsClient({ initialCreations }: CreationsClientProps) {
   const [filter, setFilter] = useState<FilterCategory>('all')
 
-  // Audio player states
+  // Audio player & modal state
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false)
   const [currentSong, setCurrentSong] = useState<CreationItem | null>(null)
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
   const [currentTime, setCurrentTime] = useState<number>(0)
@@ -61,8 +60,6 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
   const [isShuffle, setIsShuffle] = useState<boolean>(false)
   const [isRepeatOne, setIsRepeatOne] = useState<boolean>(false)
   const [isSeeking, setIsSeeking] = useState<boolean>(false)
-  const [volume, setVolume] = useState<number>(1)
-  const [isMuted, setIsMuted] = useState<boolean>(false)
 
   // Audio element reference (persists across renders)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -80,7 +77,7 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
       : initialCreations.filter((item) => item.category === 'song')
   )
 
-  // Ref to hold current state snapshot for audio event callbacks without stale closures
+  // State snapshot ref for event callbacks to avoid stale closures
   const stateRef = useRef({
     currentSong,
     isShuffle,
@@ -145,7 +142,7 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
     const { currentSong: activeSong, isShuffle: shuffleOn, queue } = stateRef.current
     if (!queue || queue.length === 0) return
 
-    // If more than 3 seconds in, restart current track
+    // Rewind to beginning if more than 3 seconds in
     if (audioRef.current && audioRef.current.currentTime > 3) {
       audioRef.current.currentTime = 0
       setCurrentTime(0)
@@ -175,7 +172,7 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
     loadAndPlay(queue[prevIndex])
   }, [loadAndPlay])
 
-  // Initialize Audio instance on client mount
+  // Initialize HTML5 Audio instance on client mount
   useEffect(() => {
     const audio = new Audio()
     audioRef.current = audio
@@ -237,15 +234,34 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
     }
   }, [])
 
-  // Toggle playback or select new song
-  const handlePlaySong = (song: CreationItem) => {
-    if (!audioRef.current) return
+  // Close modal on ESC key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsModalOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
+  // Prevent background scrolling while modal is open
+  useEffect(() => {
+    if (isModalOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [isModalOpen])
+
+  // Open modal and play selected song
+  const handleOpenSongModal = (song: CreationItem) => {
+    setIsModalOpen(true)
     if (currentSong?.id === song.id) {
-      if (isPlaying) {
-        audioRef.current.pause()
-        setIsPlaying(false)
-      } else {
+      if (!isPlaying && audioRef.current) {
         audioRef.current
           .play()
           .then(() => setIsPlaying(true))
@@ -253,11 +269,10 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
       }
       return
     }
-
     loadAndPlay(song)
   }
 
-  // Play / Pause toggle from player bar
+  // Toggle play/pause inside modal
   const togglePlayPause = () => {
     if (!audioRef.current || !currentSong) return
     if (isPlaying) {
@@ -271,7 +286,7 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
     }
   }
 
-  // Seek bar handling
+  // Seek bar events
   const handleSeekChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = parseFloat(e.target.value)
     setCurrentTime(val)
@@ -287,40 +302,6 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
     if (audioRef.current) {
       audioRef.current.currentTime = val
     }
-  }
-
-  // Volume control
-  const handleVolumeChange = (newVol: number) => {
-    setVolume(newVol)
-    if (audioRef.current) {
-      audioRef.current.volume = newVol
-      audioRef.current.muted = newVol === 0
-    }
-    setIsMuted(newVol === 0)
-  }
-
-  const toggleMute = () => {
-    if (!audioRef.current) return
-    if (isMuted) {
-      audioRef.current.muted = false
-      audioRef.current.volume = volume || 0.8
-      setIsMuted(false)
-    } else {
-      audioRef.current.muted = true
-      setIsMuted(true)
-    }
-  }
-
-  // Close player bar
-  const handleClosePlayer = () => {
-    if (audioRef.current) {
-      audioRef.current.pause()
-      audioRef.current.src = ''
-    }
-    setCurrentSong(null)
-    setIsPlaying(false)
-    setCurrentTime(0)
-    setDuration(0)
   }
 
   const getCategoryIcon = (category: string) => {
@@ -341,8 +322,8 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0
 
   return (
-    <div className={currentSong ? 'pb-28 sm:pb-24' : ''}>
-      {/* Styles for equalizers and range sliders with minimal 2-4px radius */}
+    <div>
+      {/* Styles for equalizers and range sliders */}
       <style>{`
         @keyframes eqBar1 {
           0%, 100% { height: 3px; }
@@ -372,72 +353,38 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
           outline: none;
         }
         .audio-seek-slider::-webkit-slider-runnable-track {
-          height: 4px;
-          border-radius: 2px;
+          height: 5px;
+          border-radius: 2.5px;
         }
         .audio-seek-slider::-webkit-slider-thumb {
           -webkit-appearance: none;
           appearance: none;
-          width: 10px;
-          height: 10px;
-          border-radius: 2px;
+          width: 12px;
+          height: 12px;
+          border-radius: 50%;
           background: #FAA405;
-          margin-top: -3px;
+          margin-top: -3.5px;
           transition: transform 0.15s ease;
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
         }
         .audio-seek-slider:hover::-webkit-slider-thumb {
-          transform: scale(1.25);
+          transform: scale(1.2);
         }
         .audio-seek-slider::-moz-range-track {
-          height: 4px;
-          border-radius: 2px;
+          height: 5px;
+          border-radius: 2.5px;
         }
         .audio-seek-slider::-moz-range-thumb {
-          width: 10px;
-          height: 10px;
-          border-radius: 2px;
+          width: 12px;
+          height: 12px;
+          border-radius: 50%;
           background: #FAA405;
           border: none;
           transition: transform 0.15s ease;
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
         }
         .audio-seek-slider:hover::-moz-range-thumb {
-          transform: scale(1.25);
-        }
-
-        .audio-volume-slider {
-          -webkit-appearance: none;
-          appearance: none;
-          background: transparent;
-          outline: none;
-        }
-        .audio-volume-slider::-webkit-slider-runnable-track {
-          height: 3px;
-          border-radius: 2px;
-        }
-        .audio-volume-slider::-webkit-slider-thumb {
-          -webkit-appearance: none;
-          appearance: none;
-          width: 8px;
-          height: 8px;
-          border-radius: 2px;
-          background: #F1ECE4;
-          margin-top: -2.5px;
-          transition: transform 0.15s ease;
-        }
-        .audio-volume-slider:hover::-webkit-slider-thumb {
-          transform: scale(1.25);
-        }
-        .audio-volume-slider::-moz-range-track {
-          height: 3px;
-          border-radius: 2px;
-        }
-        .audio-volume-slider::-moz-range-thumb {
-          width: 8px;
-          height: 8px;
-          border-radius: 2px;
-          background: #F1ECE4;
-          border: none;
-          transition: transform 0.15s ease;
+          transform: scale(1.2);
         }
       `}</style>
 
@@ -481,7 +428,7 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
                 key={item.id}
                 onClick={() => {
                   if (isSong) {
-                    handlePlaySong(item)
+                    handleOpenSongModal(item)
                   }
                 }}
                 className={`bg-white/[0.035] border rounded-[6px] overflow-hidden transition-all duration-300 group flex flex-col justify-between ${
@@ -603,7 +550,7 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        handlePlaySong(item)
+                        handleOpenSongModal(item)
                       }}
                       className={`inline-flex items-center justify-center gap-1.5 w-full text-center px-3 py-1.5 border text-xs font-semibold rounded-[4px] transition-colors ${
                         isCurrentSong
@@ -614,7 +561,7 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
                       {isCurrentSong && isPlaying ? (
                         <>
                           <Pause className="w-3.5 h-3.5 fill-current" />
-                          <span>Pause Track</span>
+                          <span>Now Playing</span>
                         </>
                       ) : (
                         <>
@@ -640,203 +587,154 @@ export default function CreationsClient({ initialCreations }: CreationsClientPro
         </div>
       )}
 
-      {/* Persistent Audio Player Bar */}
-      {currentSong && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#1a1814] border-t border-white/[0.08] shadow-[0_-8px_30px_rgba(0,0,0,0.6)]">
-          <div className="max-w-7xl mx-auto px-4 py-2.5 sm:py-3 flex flex-col md:flex-row items-center justify-between gap-3 md:gap-6">
-            {/* Left: Current Song Info */}
-            <div className="flex items-center justify-between w-full md:w-auto md:min-w-[220px] md:max-w-[300px]">
-              <div className="flex items-center gap-3 overflow-hidden">
-                {currentSong.thumbnail_url ? (
-                  <img
-                    src={currentSong.thumbnail_url}
-                    alt={currentSong.title}
-                    className="w-10 h-10 object-cover rounded-[4px] border border-white/[0.08] shrink-0"
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-[4px] bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#FAA405] shrink-0">
-                    <Music2 className="w-5 h-5 stroke-[1.5]" />
-                  </div>
-                )}
-                <div className="overflow-hidden min-w-0">
-                  <h4
-                    className="text-xs sm:text-sm font-semibold text-[#F1ECE4] truncate leading-tight"
-                    title={currentSong.title}
-                  >
-                    {currentSong.title}
-                  </h4>
-                  <div className="text-[10px] sm:text-[11px] text-[#9C958C] flex items-center gap-1.5 mt-0.5">
-                    <span className="text-[#FAA405] font-semibold">Track</span>
-                    <span className="text-white/20">•</span>
-                    <span className="font-mono tabular-nums">
-                      {formatTime(currentTime)} / {formatTime(duration)}
-                    </span>
-                  </div>
-                </div>
-              </div>
+      {/* Full-Screen Popup Modal Audio Player */}
+      {isModalOpen && currentSong && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
+          onClick={() => setIsModalOpen(false)}
+        >
+          <div
+            className="bg-[#1a1814] border border-white/[0.08] rounded-[6px] max-w-[420px] w-full p-6 relative shadow-2xl flex flex-col items-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close Button top-right */}
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="absolute top-4 right-4 p-1.5 text-[#9C958C] hover:text-[#F1ECE4] hover:bg-white/[0.05] rounded-[4px] transition-colors z-20"
+              aria-label="Close modal"
+            >
+              <X className="w-5 h-5" />
+            </button>
 
-              {/* Close Button on Mobile */}
-              <button
-                type="button"
-                onClick={handleClosePlayer}
-                title="Close audio player"
-                className="md:hidden p-1.5 text-[#9C958C] hover:text-[#F1ECE4] hover:bg-white/[0.05] rounded-[4px] transition-colors shrink-0 ml-2"
-                aria-label="Close audio player"
-              >
-                <X className="w-4 h-4" />
-              </button>
+            {/* 1. Album Art (Square 1:1, full width of modal content) */}
+            <div className="w-full aspect-square rounded-[4px] overflow-hidden mb-5 relative flex items-center justify-center border border-white/[0.08] bg-white/[0.05]">
+              {currentSong.thumbnail_url ? (
+                <img
+                  src={currentSong.thumbnail_url}
+                  alt={currentSong.title}
+                  className="w-full h-full object-cover rounded-[4px]"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[#FAA405]">
+                  <Music2 className="w-20 h-20 stroke-[1.5]" />
+                </div>
+              )}
             </div>
 
-            {/* Center: Playback Controls and Seek Bar */}
-            <div className="flex flex-col items-center w-full max-w-xl">
-              {/* Controls Row */}
-              <div className="flex items-center gap-4 sm:gap-6 mb-1.5">
-                {/* Shuffle Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsShuffle((prev) => !prev)}
-                  title={isShuffle ? 'Shuffle: Enabled' : 'Shuffle: Disabled'}
-                  className={`p-1.5 rounded-[4px] transition-colors ${
-                    isShuffle
-                      ? 'text-[#FAA405] bg-[#FAA405]/10'
-                      : 'text-[#9C958C] hover:text-[#F1ECE4] hover:bg-white/[0.04]'
-                  }`}
-                  aria-label="Toggle shuffle"
-                >
-                  <Shuffle className="w-4 h-4" />
-                </button>
-
-                {/* Previous Song Button */}
-                <button
-                  type="button"
-                  onClick={playPrevious}
-                  title="Previous track"
-                  className="p-1.5 text-[#F1ECE4] hover:text-[#FAA405] hover:bg-white/[0.04] rounded-[4px] transition-colors"
-                  aria-label="Previous track"
-                >
-                  <SkipBack className="w-4 h-4 fill-current" />
-                </button>
-
-                {/* Play / Pause Button */}
-                <button
-                  type="button"
-                  onClick={togglePlayPause}
-                  title={isPlaying ? 'Pause' : 'Play'}
-                  className="w-8 h-8 rounded-[4px] bg-[#FAA405] text-[#2A1B0C] hover:bg-[#FAA405]/90 flex items-center justify-center transition-all shadow-sm active:scale-95"
-                  aria-label={isPlaying ? 'Pause' : 'Play'}
-                >
-                  {isPlaying ? (
-                    <Pause className="w-4 h-4 fill-current" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-current ml-0.5" />
-                  )}
-                </button>
-
-                {/* Next Song Button */}
-                <button
-                  type="button"
-                  onClick={() => playNext(false)}
-                  title="Next track"
-                  className="p-1.5 text-[#F1ECE4] hover:text-[#FAA405] hover:bg-white/[0.04] rounded-[4px] transition-colors"
-                  aria-label="Next track"
-                >
-                  <SkipForward className="w-4 h-4 fill-current" />
-                </button>
-
-                {/* Repeat One Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsRepeatOne((prev) => !prev)}
-                  title={isRepeatOne ? 'Repeat One: Enabled' : 'Repeat One: Disabled'}
-                  className={`p-1.5 rounded-[4px] transition-colors ${
-                    isRepeatOne
-                      ? 'text-[#FAA405] bg-[#FAA405]/10'
-                      : 'text-[#9C958C] hover:text-[#F1ECE4] hover:bg-white/[0.04]'
-                  }`}
-                  aria-label="Toggle repeat one"
-                >
-                  <Repeat1 className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Seek Bar and Times Display */}
-              <div className="w-full flex items-center gap-2.5">
-                <span className="text-[11px] text-[#9C958C] font-mono tabular-nums shrink-0 min-w-[34px] text-right">
-                  {formatTime(currentTime)}
-                </span>
-                <div className="relative flex-1 flex items-center h-4 group">
-                  <input
-                    type="range"
-                    min={0}
-                    max={duration > 0 ? duration : 100}
-                    step="0.1"
-                    value={currentTime}
-                    onMouseDown={() => {
-                      setIsSeeking(true)
-                      seekingRef.current = true
-                    }}
-                    onTouchStart={() => {
-                      setIsSeeking(true)
-                      seekingRef.current = true
-                    }}
-                    onChange={handleSeekChange}
-                    onMouseUp={handleSeekCommit}
-                    onTouchEnd={handleSeekCommit}
-                    onKeyUp={handleSeekCommit}
-                    className="audio-seek-slider w-full h-1 bg-white/[0.12] rounded-[2px] cursor-pointer appearance-none transition-all"
-                    style={{
-                      background: `linear-gradient(to right, #FAA405 ${progressPercent}%, rgba(255, 255, 255, 0.12) ${progressPercent}%)`,
-                    }}
-                    aria-label="Seek track position"
-                  />
-                </div>
-                <span className="text-[11px] text-[#9C958C] font-mono tabular-nums shrink-0 min-w-[34px]">
-                  {formatTime(duration)}
-                </span>
-              </div>
+            {/* 2. Song Info (Centered) */}
+            <div className="text-center w-full mb-5 px-2">
+              <h3 className="font-heading text-lg font-bold text-[#F1ECE4] truncate mb-1">
+                {currentSong.title}
+              </h3>
+              {currentSong.description && (
+                <p className="text-xs text-[#9C958C] line-clamp-2 leading-relaxed">
+                  {currentSong.description}
+                </p>
+              )}
             </div>
 
-            {/* Right: Volume & Dismiss Controls (Desktop) */}
-            <div className="hidden md:flex items-center justify-end gap-3 min-w-[180px]">
-              <button
-                type="button"
-                onClick={toggleMute}
-                title={isMuted ? 'Unmute' : 'Mute'}
-                className="p-1.5 text-[#9C958C] hover:text-[#F1ECE4] rounded-[4px] transition-colors"
-                aria-label={isMuted ? 'Unmute' : 'Mute'}
-              >
-                {isMuted || volume === 0 ? (
-                  <VolumeX className="w-4 h-4" />
-                ) : (
-                  <Volume2 className="w-4 h-4" />
-                )}
-              </button>
-              <div className="relative w-20 flex items-center h-4">
+            {/* 3. Progress Bar */}
+            <div className="w-full mb-6">
+              <div className="relative flex items-center h-4 group">
                 <input
                   type="range"
                   min={0}
-                  max={1}
-                  step="0.02"
-                  value={isMuted ? 0 : volume}
-                  onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                  className="audio-volume-slider w-full h-1 bg-white/[0.12] rounded-[2px] cursor-pointer appearance-none"
-                  style={{
-                    background: `linear-gradient(to right, #F1ECE4 ${
-                      (isMuted ? 0 : volume) * 100
-                    }%, rgba(255, 255, 255, 0.12) ${(isMuted ? 0 : volume) * 100}%)`,
+                  max={duration > 0 ? duration : 100}
+                  step="0.1"
+                  value={currentTime}
+                  onMouseDown={() => {
+                    setIsSeeking(true)
+                    seekingRef.current = true
                   }}
-                  aria-label="Volume level"
+                  onTouchStart={() => {
+                    setIsSeeking(true)
+                    seekingRef.current = true
+                  }}
+                  onChange={handleSeekChange}
+                  onMouseUp={handleSeekCommit}
+                  onTouchEnd={handleSeekCommit}
+                  onKeyUp={handleSeekCommit}
+                  className="audio-seek-slider w-full h-1.5 bg-white/[0.12] rounded-[2px] cursor-pointer appearance-none transition-all"
+                  style={{
+                    background: `linear-gradient(to right, #FAA405 ${progressPercent}%, rgba(255, 255, 255, 0.12) ${progressPercent}%)`,
+                  }}
+                  aria-label="Seek track"
                 />
               </div>
+              <div className="flex items-center justify-between text-xs text-[#726C64] font-mono mt-1 px-0.5">
+                <span>{formatTime(currentTime)}</span>
+                <span>{formatTime(duration)}</span>
+              </div>
+            </div>
 
+            {/* 4. Controls */}
+            <div className="flex items-center justify-center gap-4 sm:gap-6 w-full">
+              {/* Shuffle button */}
               <button
                 type="button"
-                onClick={handleClosePlayer}
-                title="Close audio player"
-                className="p-1.5 ml-2 text-[#9C958C] hover:text-[#F1ECE4] hover:bg-white/[0.05] rounded-[4px] transition-colors"
-                aria-label="Close audio player"
+                onClick={() => setIsShuffle((prev) => !prev)}
+                title={isShuffle ? 'Shuffle: Enabled' : 'Shuffle: Disabled'}
+                className={`w-9 h-9 flex items-center justify-center rounded-[4px] transition-colors ${
+                  isShuffle
+                    ? 'text-[#FAA405]'
+                    : 'text-[#9C958C] hover:text-[#F1ECE4]'
+                }`}
+                aria-label="Toggle shuffle"
               >
-                <X className="w-4 h-4" />
+                <Shuffle className="w-4 h-4" />
+              </button>
+
+              {/* Previous button */}
+              <button
+                type="button"
+                onClick={playPrevious}
+                title="Previous track"
+                className="w-9 h-9 flex items-center justify-center text-[#9C958C] hover:text-[#F1ECE4] rounded-[4px] transition-colors"
+                aria-label="Previous track"
+              >
+                <SkipBack className="w-5 h-5 fill-current" />
+              </button>
+
+              {/* Play / Pause button */}
+              <button
+                type="button"
+                onClick={togglePlayPause}
+                title={isPlaying ? 'Pause' : 'Play'}
+                className="w-12 h-12 rounded-full bg-[#FAA405] text-[#2A1B0C] hover:bg-[#FAA405]/90 flex items-center justify-center transition-all shadow-md active:scale-95"
+                aria-label={isPlaying ? 'Pause' : 'Play'}
+              >
+                {isPlaying ? (
+                  <Pause className="w-5 h-5 fill-current" />
+                ) : (
+                  <Play className="w-5 h-5 fill-current ml-0.5" />
+                )}
+              </button>
+
+              {/* Next button */}
+              <button
+                type="button"
+                onClick={() => playNext(false)}
+                title="Next track"
+                className="w-9 h-9 flex items-center justify-center text-[#9C958C] hover:text-[#F1ECE4] rounded-[4px] transition-colors"
+                aria-label="Next track"
+              >
+                <SkipForward className="w-5 h-5 fill-current" />
+              </button>
+
+              {/* Repeat One button */}
+              <button
+                type="button"
+                onClick={() => setIsRepeatOne((prev) => !prev)}
+                title={isRepeatOne ? 'Repeat One: Enabled' : 'Repeat One: Disabled'}
+                className={`w-9 h-9 flex items-center justify-center rounded-[4px] transition-colors ${
+                  isRepeatOne
+                    ? 'text-[#FAA405]'
+                    : 'text-[#9C958C] hover:text-[#F1ECE4]'
+                }`}
+                aria-label="Toggle repeat one"
+              >
+                <Repeat1 className="w-4 h-4" />
               </button>
             </div>
           </div>
