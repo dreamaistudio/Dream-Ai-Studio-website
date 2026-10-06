@@ -71,11 +71,6 @@ export default async function RootLayout({
               <Link href="/reels" className="hover:text-[#FAA405] transition-colors duration-200">
                 Reels & Photos
               </Link>
-              {user && (
-                <Link href="/my-requests" className="hover:text-[#FAA405] transition-colors duration-200">
-                  My Requests
-                </Link>
-              )}
             </nav>
 
             {/* Right: Auth controls */}
@@ -119,9 +114,6 @@ export default async function RootLayout({
             <Link href="/creations" className="hover:text-[#FAA405]">Creations</Link>
             <Link href="/ads" className="hover:text-[#FAA405]">Ads</Link>
             <Link href="/reels" className="hover:text-[#FAA405]">Reels & Photos</Link>
-            {user && (
-              <Link href="/my-requests" className="hover:text-[#FAA405]">My Requests</Link>
-            )}
           </div>
         </header>
 

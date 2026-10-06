@@ -118,7 +118,7 @@ export default async function HomePage() {
       <div className="max-w-7xl mx-auto px-6 py-16 space-y-24">
         {/* 2. Studio Services */}
         <section>
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 pb-4 border-b border-white/[0.08]">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 pb-4 border-b border-white/[0.08] gap-4">
             <div>
               <span className="text-xs text-[#FAA405] font-semibold tracking-wider uppercase block mb-1">
                 Core Offerings
@@ -126,8 +126,11 @@ export default async function HomePage() {
               <h2 className="font-heading text-2xl md:text-3xl font-bold text-[#F1ECE4]">
                 Studio Services
               </h2>
+              <p className="text-xs md:text-sm text-[#9C958C] mt-1">
+                Professional AI music, video and creative work, tailored to your vision.
+              </p>
             </div>
-            <Link href="/studio" className="text-xs text-[#9C958C] hover:text-[#FAA405] transition-colors mt-2 md:mt-0">
+            <Link href="/studio" className="text-xs text-[#9C958C] hover:text-[#FAA405] transition-colors shrink-0">
               View all services →
             </Link>
           </div>
@@ -137,14 +140,15 @@ export default async function HomePage() {
               Services coming soon
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {services.map((service) => (
-                <div
+                <Link
                   key={service.id}
-                  className="bg-white/[0.035] border border-white/[0.08] rounded-[6px] p-6 hover:border-white/[0.15] transition-all duration-300 flex flex-col justify-between"
+                  href="/studio"
+                  className="group bg-white/[0.035] border border-white/[0.08] hover:border-[#FAA405]/50 rounded-[6px] p-6 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between h-full"
                 >
-                  <div>
-                    <div className="w-10 h-10 rounded-[4px] bg-[#FAA405]/10 border border-[#FAA405]/20 flex items-center justify-center text-[#FAA405] mb-4 shrink-0 overflow-hidden">
+                  <div className="flex-1 flex flex-col">
+                    <div className="w-[56px] h-[56px] rounded-[4px] bg-[#FAA405]/10 border border-[#FAA405]/20 flex items-center justify-center text-[#FAA405] mb-5 shrink-0 overflow-hidden">
                       {service.image_url ? (
                         <img
                           src={service.image_url}
@@ -152,22 +156,27 @@ export default async function HomePage() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Sparkles className="w-5 h-5" />
+                        <Sparkles className="w-6 h-6" />
                       )}
                     </div>
                     <h3 className="font-heading text-xl font-semibold text-[#F1ECE4] mb-2">
                       {service.title}
                     </h3>
-                    <p className="text-xs text-[#9C958C] leading-relaxed mb-4">
+                    <p className="text-sm text-[#9C958C] leading-relaxed line-clamp-3 mb-4">
                       {service.description || 'Custom AI production designed for your brand.'}
                     </p>
+                    {service.price_note && (
+                      <div className="text-xs font-medium text-[#FAA405] mt-auto mb-1">
+                        {service.price_note}
+                      </div>
+                    )}
                   </div>
-                  {service.price_note && (
-                    <span className="text-xs font-medium text-[#FAA405] pt-3 border-t border-white/[0.05]">
-                      {service.price_note}
-                    </span>
-                  )}
-                </div>
+
+                  <div className="pt-4 mt-5 border-t border-white/[0.05] flex items-center gap-2 text-xs font-semibold text-[#FAA405]">
+                    <span>Explore Service</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                  </div>
+                </Link>
               ))}
             </div>
           )}
