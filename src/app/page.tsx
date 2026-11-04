@@ -145,36 +145,41 @@ export default async function HomePage() {
                 <Link
                   key={service.id}
                   href="/studio"
-                  className="group bg-white/[0.035] border border-white/[0.08] hover:border-[#FAA405]/50 rounded-[6px] p-6 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between h-full"
+                  className="group bg-white/[0.035] border border-white/[0.08] hover:border-[#FAA405]/50 rounded-[6px] overflow-hidden hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between h-full"
                 >
-                  <div className="flex-1 flex flex-col">
-                    <div className="w-[56px] h-[56px] rounded-[4px] bg-[#FAA405]/10 border border-[#FAA405]/20 flex items-center justify-center text-[#FAA405] mb-5 shrink-0 overflow-hidden">
-                      {service.image_url ? (
-                        <img
-                          src={service.image_url}
-                          alt={service.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <Sparkles className="w-6 h-6" />
-                      )}
-                    </div>
-                    <h3 className="font-heading text-xl font-semibold text-[#F1ECE4] mb-2">
-                      {service.title}
-                    </h3>
-                    <p className="text-sm text-[#9C958C] leading-relaxed line-clamp-3 mb-4">
-                      {service.description || 'Custom AI production designed for your brand.'}
-                    </p>
-                    {service.price_note && (
-                      <div className="text-xs font-medium text-[#FAA405] mt-auto mb-1">
-                        {service.price_note}
+                  <div className="relative w-full aspect-video bg-white/[0.05] border-b border-white/[0.05] overflow-hidden flex items-center justify-center rounded-t-[6px]">
+                    {service.image_url ? (
+                      <img
+                        src={service.image_url}
+                        alt={service.title}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-white/[0.05] text-[#FAA405]/70">
+                        <Sparkles className="w-8 h-8 stroke-[1.5]" />
                       </div>
                     )}
                   </div>
 
-                  <div className="pt-4 mt-5 border-t border-white/[0.05] flex items-center gap-2 text-xs font-semibold text-[#FAA405]">
-                    <span>Explore Service</span>
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                  <div className="p-6 flex-1 flex flex-col justify-between">
+                    <div className="flex-1 flex flex-col">
+                      <h3 className="font-heading text-xl font-semibold text-[#F1ECE4] mb-2">
+                        {service.title}
+                      </h3>
+                      <p className="text-sm text-[#9C958C] leading-relaxed line-clamp-3 mb-4">
+                        {service.description || 'Custom AI production designed for your brand.'}
+                      </p>
+                      {service.price_note && (
+                        <div className="text-xs font-medium text-[#FAA405] mt-auto mb-1">
+                          {service.price_note}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-4 mt-5 border-t border-white/[0.05] flex items-center gap-2 text-xs font-semibold text-[#FAA405]">
+                      <span>Explore Service</span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                    </div>
                   </div>
                 </Link>
               ))}
