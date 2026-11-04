@@ -92,10 +92,16 @@ export default function CommentSection({
   }
 
   return (
-    <div className="mt-4 pt-4 border-t border-white/[0.08]">
+    <div
+      className="mt-4 pt-4 border-t border-white/[0.08]"
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className="flex items-center justify-between mb-3">
         <button
-          onClick={() => setShowComments(!showComments)}
+          onClick={(e) => {
+            e.stopPropagation()
+            setShowComments(!showComments)
+          }}
           className="flex items-center gap-2 text-xs font-medium text-[#9C958C] hover:text-[#F1ECE4] transition-colors"
         >
           <MessageSquare className="w-3.5 h-3.5" />
@@ -108,13 +114,18 @@ export default function CommentSection({
       {showComments && (
         <div className="space-y-3">
           {/* Add comment form */}
-          <form onSubmit={handleAddComment} className="flex gap-2 items-center">
+          <form
+            onSubmit={handleAddComment}
+            onClick={(e) => e.stopPropagation()}
+            className="flex gap-2 items-center"
+          >
             <input
               type="text"
               placeholder={userId ? 'Write a comment...' : 'Log in to comment'}
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation()
                 if (!userId) router.push('/login')
               }}
               className="flex-1 bg-white/[0.03] border border-white/[0.08] rounded-[4px] px-3 py-1.5 text-xs text-[#F1ECE4] placeholder-[#726C64] focus:outline-none focus:border-[#FAA405]/50 transition-colors"

@@ -210,9 +210,10 @@ export default async function HomePage() {
                 const displayImage = item.thumbnail_url || (!isGithubApp && !isWebsite ? item.media_url : null) || '/placeholder.png'
 
                 return (
-                  <div
+                  <Link
                     key={item.id}
-                    className="bg-white/[0.035] border border-white/[0.08] rounded-[6px] overflow-hidden hover:border-white/[0.15] transition-all duration-300 group flex flex-col justify-between"
+                    href="/creations"
+                    className="bg-white/[0.035] border border-white/[0.08] hover:border-[#FAA405]/50 rounded-[6px] overflow-hidden hover:-translate-y-1 transition-all duration-300 cursor-pointer group flex flex-col justify-between"
                   >
                     <div>
                       <div className="relative aspect-video bg-black/40 border-b border-white/[0.05] overflow-hidden flex items-center justify-center">
@@ -245,32 +246,27 @@ export default async function HomePage() {
 
                     {isWebsite ? (
                       <div className="p-4 pt-0">
-                        <a
-                          href={item.media_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center w-full text-center px-3 py-2 bg-[#FAA405] text-[#2A1B0C] hover:bg-[#FAA405]/90 text-xs font-semibold rounded-[4px] transition-colors"
+                        <span
+                          className="inline-flex items-center justify-center w-full text-center px-3 py-2 bg-[#FAA405] text-[#2A1B0C] group-hover:bg-[#FAA405]/90 text-xs font-semibold rounded-[4px] transition-colors"
                         >
                           Visit Website
-                        </a>
+                        </span>
                       </div>
                     ) : isGithubApp ? (
                       <div className="p-4 pt-0 flex flex-col gap-2">
-                        <a
-                          href="/api/latest-release/windows"
-                          className="inline-flex items-center justify-center w-full text-center px-3 py-2 bg-[#FAA405] text-[#2A1B0C] hover:bg-[#FAA405]/90 text-xs font-semibold rounded-[4px] transition-colors"
+                        <span
+                          className="inline-flex items-center justify-center w-full text-center px-3 py-2 bg-[#FAA405] text-[#2A1B0C] group-hover:bg-[#FAA405]/90 text-xs font-semibold rounded-[4px] transition-colors"
                         >
                           Download for Windows
-                        </a>
-                        <a
-                          href="/api/latest-release/android"
-                          className="inline-flex items-center justify-center w-full text-center px-3 py-2 bg-[#FAA405] text-[#2A1B0C] hover:bg-[#FAA405]/90 text-xs font-semibold rounded-[4px] transition-colors"
+                        </span>
+                        <span
+                          className="inline-flex items-center justify-center w-full text-center px-3 py-2 bg-[#FAA405] text-[#2A1B0C] group-hover:bg-[#FAA405]/90 text-xs font-semibold rounded-[4px] transition-colors"
                         >
                           Download for Android
-                        </a>
+                        </span>
                       </div>
                     ) : null}
-                  </div>
+                  </Link>
                 )
               })}
             </div>
@@ -300,7 +296,17 @@ export default async function HomePage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {formattedAds.map((post) => (
-                <PostCard key={post.id} post={post} userId={userId} />
+                <Link
+                  key={post.id}
+                  href="/ads"
+                  className="group block hover:border-[#FAA405]/50 hover:-translate-y-1 transition-all duration-300 cursor-pointer h-full"
+                >
+                  <PostCard
+                    post={post}
+                    userId={userId}
+                    className="group-hover:border-[#FAA405]/50 hover:border-[#FAA405]/50"
+                  />
+                </Link>
               ))}
             </div>
           )}
@@ -329,7 +335,17 @@ export default async function HomePage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {formattedReels.map((post) => (
-                <PostCard key={post.id} post={post} userId={userId} />
+                <Link
+                  key={post.id}
+                  href="/reels"
+                  className="group block hover:border-[#FAA405]/50 hover:-translate-y-1 transition-all duration-300 cursor-pointer h-full"
+                >
+                  <PostCard
+                    post={post}
+                    userId={userId}
+                    className="group-hover:border-[#FAA405]/50 hover:border-[#FAA405]/50"
+                  />
+                </Link>
               ))}
             </div>
           )}
